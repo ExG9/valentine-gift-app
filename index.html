@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Valentine Gift App</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <style>
+        body { 
+            background: linear-gradient(135deg, #ff9a9e 0%, #fad0c4 99%, #fad0c4 100%);
+            min-height: 100vh; 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            overflow-x: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #flowerCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .glass-card { 
+            background: rgba(255, 255, 255, 0.85); 
+            backdrop-filter: blur(12px);
+            border-radius: 24px; 
+            position: relative;
+            z-index: 10;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .hidden { display: none; }
+
+        .floating {
+            animation: floating 3s ease-in-out infinite;
+        }
+
+        @keyframes floating {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+            100% { transform: translateY(0px); }
+        }
+
+        /* Music Toggle UI */
+        #music-control {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 100;
+            background: rgba(255, 255, 255, 0.5);
+            padding: 8px;
+            border-radius: 50%;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <audio id="bgMusic" loop>
+        <source src="https://www.bensound.com/bensound-music/bensound-love.mp3" type="audio/mpeg">
+    </audio>
+
+    <div id="music-control" onclick="toggleMusic()">
+        <span id="music-icon">🎵</span>
+    </div>
+
+    <canvas id="flowerCanvas"></canvas>
+
+    <div id="page1" class="glass-card p-8 max-w-sm w-full text-center shadow-2xl floating">
+        <img src="https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExOHpueXNid3pueXNid3pueXNid3pueXNid3pueXNid3pueXNid3pueCZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9cw/cLS1cfxvGOPVpf9g3y/giphy.gif" alt="Cat" class="rounded-2xl mb-6 mx-auto w-full shadow-md">
+        <h2 class="text-2xl font-bold text-pink-600 mb-8 italic">will u be my valentine?</h2>
+        <div class="flex justify-center gap-4">
+            <button onclick="startApp()" class="bg-pink-500 text-white px-8 py-2 rounded-lg font-bold shadow-md hover:bg-pink-600 transition-all hover:scale-105 active:scale-95">Yes</button>
+            <button onclick="showError()" class="bg-pink-500 text-white px-8 py-2 rounded-lg font-bold shadow-md hover:bg-pink-600 transition-all hover:scale-105 active:scale-95">No</button>
+        </div>
+    </div>
+
+    <div id="page2" class="glass-card p-6 max-w-sm w-full text-center hidden shadow-2xl">
+        <h2 class="text-xl font-bold text-pink-600 mb-1">YAAYY!! pilih hadiahnya 2 aja yaa</h2>
+        <p class="text-[10px] text-pink-400 mb-6 italic font-semibold">NB : kalau mau ambil semua ada syaratnya</p>
+        
+        <div class="space-y-4">
+            <div onclick="handleGiftSelection(1)" id="box1" class="bg-white/50 py-5 rounded-xl cursor-pointer hover:bg-pink-100 transition-all text-2xl shadow-sm border border-pink-200">🎁</div>
+            <div onclick="handleGiftSelection(2)" id="box2" class="bg-white/50 py-5 rounded-xl cursor-pointer hover:bg-pink-100 transition-all text-2xl shadow-sm border border-pink-200">🎁</div>
+            <div onclick="handleGiftSelection(3)" id="box3" class="bg-white/50 py-5 rounded-xl cursor-pointer hover:bg-pink-100 transition-all text-2xl shadow-sm border border-pink-200">🎁</div>
+        </div>
+        
+        <div id="statusSelection" class="mt-6 text-sm text-pink-600 font-medium bg-pink-50 rounded-lg p-2 hidden"></div>
+    </div>
+
+    <div id="page3" class="glass-card p-6 max-w-sm w-full text-center hidden shadow-2xl">
+        <div id="couponContent" class="space-y-4"></div>
+        <button onclick="goToPage(2)" class="mt-8 text-pink-500 font-bold flex items-center justify-center mx-auto gap-2 hover:underline">
+            <span>←</span> Back to selection
+        </button>
+        <p class="text-[10px] mt-4 text-gray-500 italic">save / ss untuk claim hadiahnya! 🌹</p>
+    </div>
+
+    <script>
+        // --- MUSIC LOGIC ---
+        const music = document.getElementById('bgMusic');
+        
+        function startApp() {
+            music.play().catch(e => console.log("Audio play blocked"));
+            goToPage(2);
+        }
+
+        function toggleMusic() {
+            if (music.paused) {
+                music.play();
+                document.getElementById('music-icon').innerText = "🎵";
+            } else {
+                music.pause();
+                document.getElementById('music-icon').innerText = "🔇";
+            }
+        }
+
+        // --- FLOWER RAIN ANIMATION (Canvas) ---
+        const canvas = document.getElementById('flowerCanvas');
+        const ctx = canvas.getContext('2d');
+        let flowers = [];
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        class Flower {
+            constructor() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height - canvas.height;
+                this.size = Math.random() * 10 + 5;
+                this.speed = Math.random() * 2 + 1;
+                this.rotation = Math.random() * 360;
+                this.rotationSpeed = Math.random() * 2;
+                this.opacity = Math.random() * 0.5 + 0.3;
+                const colors = ['#ffb7b7', '#ff85a1', '#fbb1bd', '#f9bec7'];
+                this.color = colors[Math.floor(Math.random() * colors.length)];
+            }
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate((this.rotation * Math.PI) / 180);
+                ctx.globalAlpha = this.opacity;
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                for (let i = 0; i < 5; i++) {
+                    ctx.ellipse(0, 0, this.size, this.size / 2, (i * 72 * Math.PI) / 180, 0, 2 * Math.PI);
+                }
+                ctx.fill();
+                ctx.restore();
+            }
+            update() {
+                this.y += this.speed;
+                this.x += Math.sin(this.y / 50);
+                this.rotation += this.rotationSpeed;
+                if (this.y > canvas.height) {
+                    this.y = -20;
+                    this.x = Math.random() * canvas.width;
+                }
+            }
+        }
+
+        function initFlowers() {
+            for (let i = 0; i < 30; i++) { flowers.push(new Flower()); }
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            flowers.forEach(f => { f.update(); f.draw(); });
+            requestAnimationFrame(animate);
+        }
+        initFlowers();
+        animate();
+
+        // --- APP LOGIC ---
+        let chosenCount = 0;
+        let chosenList = new Set();
+        const correctPass = "pandi gengster";
+
+        function goToPage(pageNum) {
+            document.querySelectorAll('[id^="page"]').forEach(p => p.classList.add('hidden'));
+            const targetPage = document.getElementById(`page${pageNum}`);
+            targetPage.classList.remove('hidden');
+            targetPage.style.opacity = 0;
+            let op = 0;
+            let timer = setInterval(() => {
+                if (op >= 1) clearInterval(timer);
+                targetPage.style.opacity = op;
+                op += 0.1;
+            }, 30);
+        }
+
+        function showError() {
+            Swal.fire({
+                title: 'Terjadi error saat memilih',
+                text: 'harap coba lagi! :p',
+                icon: 'error',
+                confirmButtonColor: '#ec4899'
+            });
+        }
+
+        async function handleGiftSelection(giftId) {
+            if (chosenList.has(giftId)) { showCoupon(giftId); return; }
+            if (chosenCount < 2) {
+                processSelection(giftId);
+            } else if (chosenCount === 2) {
+                const { value: password } = await Swal.fire({
+                    title: 'HIII DIA MEMILIH YANG SEMUA HADIAH',
+                    html: `<div class="text-left text-sm uppercase font-bold text-pink-600 mb-2">OKEE MASUKKAN PASSWORD DULU SAMPE BENER YAAAAAAA</div>
+                           <div class="text-left text-[10px] text-gray-500 bg-gray-100 p-2 rounded">INI CLUENYA:<br>1. Nama aku<br>2. Ada unsur username ig second aku<br>3. hanya 2 kata, dan ada spasi</div>`,
+                    input: 'text',
+                    confirmButtonColor: '#ec4899',
+                    showCancelButton: true
+                });
+                if (password === correctPass) {
+                    processSelection(giftId, true);
+                } else if (password) {
+                    Swal.fire('Eitss!', 'Password salah, coba lagi!', 'warning');
+                }
+            }
+        }
+
+        function processSelection(giftId, isBonus = false) {
+            chosenCount++;
+            chosenList.add(giftId);
+            const box = document.getElementById(`box${giftId}`);
+            box.style.background = "#F472B6";
+            box.style.color = "white";
+            box.innerHTML = "✅";
+            if(isBonus || chosenCount === 3) {
+                const status = document.getElementById('statusSelection');
+                status.classList.remove('hidden');
+                status.innerHTML = `<p class="text-[10px] uppercase font-bold">YEAAYY CANTIKKU DAPAT SEMUA COUPON!</p>
+                                    <p class="text-[10px]">SELAMAT DAPAT 3 COUPON! hehehe cieeee dapet 3 tunggu yaa claim hadiahnya!</p>`;
+            }
+            showCoupon(giftId);
+        }
+
+        function showCoupon(giftId) {
+            const content = document.getElementById('couponContent');
+            const coupons = {
+                1: { title: "FREE CHOCOLATES", color: "#FFF8E1", border: "#D35400", img: "🍫" },
+                2: { title: "FREE CUTE SEPUASNYA", color: "#FCE4EC", border: "#C0392B", img: "💋" },
+                3: { title: "FREE BOUQUET OF FLOWERS", color: "#F3E5F5", border: "#8E44AD", img: "💐" }
+            };
+            const data = coupons[giftId];
+            content.innerHTML = `
+                <div class="p-5 rounded-xl shadow-lg relative overflow-hidden border-2" style="background-color: ${data.color}; border-color: ${data.border}; border-style: dashed;">
+                    <div class="flex justify-between items-start mb-4">
+                        <span class="text-[8px] font-mono text-gray-500 leading-none text-left">LIMITED LOVE<br>COUPON<br>#140226</span>
+                        <div class="w-12 h-4 bg-gray-200 rounded-sm"></div>
+                    </div>
+                    <div class="text-center mb-4">
+                        <h1 class="text-xl font-black text-gray-800 leading-tight">${data.title}</h1>
+                        <p class="text-[9px] text-gray-600 mt-2 italic leading-tight">Redeem this coupon to your kind-hearted boyfriend</p>
+                    </div>
+                    <div class="text-5xl my-4">${data.img}</div>
+                    <div class="border-t pt-2 flex justify-center mt-2" style="border-color: ${data.border}">
+                         <div class="w-full h-8 flex gap-1 justify-center opacity-20">
+                            ${Array(25).fill('<div class="w-1 bg-black h-full"></div>').join('')}
+                         </div>
+                    </div>
+                </div>
+            `;
+            goToPage(3);
+        }
+    </script>
+</body>
+</html>
